@@ -1,0 +1,15 @@
+# Python's cache
+__pycache__/
+*.pyc
+
+# Virtual environments
+.venv/
+venv/
+
+# Secrets: never put these on GitHub
+.env
+
+# Editor and system files
+.DS_Store
+Thumbs.db
+.vscode/
