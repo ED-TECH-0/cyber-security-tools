@@ -1,10 +1,22 @@
 # Python's cache
 __pycache__/
 *.pyc
+*.pyo
 
 # Virtual environments
 .venv/
 venv/
+
+# Packaging output
+build/
+dist/
+*.egg-info/
+src/*.egg-info/
+
+# Tests
+.pytest_cache/
+.coverage
+htmlcov/
 
 # Secrets: never put these on GitHub
 .env

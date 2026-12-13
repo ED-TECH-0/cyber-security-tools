@@ -1,0 +1,41 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cybertools"
+version = "3.0.0"
+description = "Seven self-contained cyber security CLI tools, one installable launcher"
+readme = "README.md"
+requires-python = ">=3.10"
+authors = [{ name = "ED-TECH-0" }]
+keywords = ["cybersecurity", "cli", "passwords", "port-scanner", "phishing", "cryptography", "pcap"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Environment :: Console",
+  "Topic :: Security",
+]
+dependencies = [
+  "cryptography>=41",
+  "tomli>=2.0; python_version < '3.11'",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[project.scripts]
+cybertools = "cybertools.cli:main"
+
+[tool.setuptools]
+package-dir = { "" = "src" }
+include-package-data = true
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
