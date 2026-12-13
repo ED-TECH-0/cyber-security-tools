@@ -21,15 +21,16 @@ Example::
 
 from __future__ import annotations
 
+import importlib
 import os
-
-try:  # Python 3.11+
-    import tomllib
-except ModuleNotFoundError:  # Python 3.10
-    import tomli as tomllib  # type: ignore[no-redef]
+import sys
 
 from dataclasses import dataclass, field
 from pathlib import Path
+
+# tomllib is in the standard library from 3.11; the packaging metadata pulls
+# in tomli on 3.10. Importing through importlib keeps both paths valid.
+tomllib = importlib.import_module("tomllib" if sys.version_info >= (3, 11) else "tomli")
 
 DEFAULT_CONFIG = """\
 # Cyber Security Tools configuration

@@ -360,19 +360,19 @@ def main(argv: list[str] | None = None) -> int:
                     'choose another name with -o, or add --force to replace it.')
     except FileNotFoundError as err:
         where = Path(err.filename or getattr(args, 'file', '')).as_posix()
-        return fail(ui, command, args, f'Cannot {VERB.get(command, 'run')}: there is no file at {where}',
+        return fail(ui, command, args, f'Cannot {VERB.get(command, "run")}: there is no file at {where}',
                     'check the path: unlock and info read the locked .enc file.')
     except OSError as err:
         where = Path(getattr(err, 'filename2', None) or err.filename
                      or getattr(args, 'file', '')).as_posix()
         return fail(ui, command, args,
-                    f'Cannot {VERB.get(command, 'run')}: {(err.strerror or str(err)).rstrip(".")} ({where}).',
+                    f'Cannot {VERB.get(command, "run")}: {(err.strerror or str(err)).rstrip(".")} ({where}).',
                     'close the file in other programs, check the permissions, and try again.')
     except EOFError:
-        return fail(ui, command, args, f'Cannot {VERB.get(command, 'run')}: no password was given.',
+        return fail(ui, command, args, f'Cannot {VERB.get(command, "run")}: no password was given.',
                     'add -p FILE, or run the command in a terminal to be asked.')
     except ValueError as err:
-        message = f'Cannot {VERB.get(command, 'run')}: {str(err).rstrip(".")}.'
+        message = f'Cannot {VERB.get(command, "run")}: {str(err).rstrip(".")}.'
         hint = None
         if 'no password' not in message:
             hint = ('info reads only the 38-byte header: is this a File Lock .enc file?'
