@@ -4,6 +4,18 @@ A command-line vault that locks whole folders with AES-256-GCM under a key wrapp
 
 **Built for:** Workora Cyber Security, Task 6 (Cryptographic Encryption Vault)
 
+## New in this version
+
+- **Interactive menu.** Run `python vault.py` with no command in a terminal and choose lock, restore, compare, backup-key, rekey, log, demo or quit. Enter takes the safe default (quit), and a restore asks before replacing files.
+- **`--demo`.** `python vault.py --demo` builds a small synthetic tree in a temporary folder, locks it, restores it, compares every file by SHA-256, prints a success table, and removes the folder. It never writes into this project.
+- **Machine-readable results.** `compare --json` prints one object:
+
+  `{"tool":"folder-vault","action":"compare","same":12,"missing":0,"extra":0,"changed":0,"files_compared":12}`
+
+  `log --json` prints the log entries with counts and no file names. Text stays the default for both.
+- **Quieter or plainer output.** `--quiet` keeps results and errors and drops decoration; `--no-color` turns colour off. Colour is also off when stdout is not a terminal or `NO_COLOR` is set.
+- **Friendlier runs.** Lock and restore draw a light progress line on a terminal and finish with `OK restored N files (SHA-256 verified)`. Errors are one line plus a hint: an existing restore folder mentions `--force`, and a wrong passphrase says nothing was written. `--version` prints the version, and `--help` ends with three worked examples.
+
 ## What it does
 
 - Locks every file in a folder and all its folders, each on its own with AES-256-GCM, a new random nonce and its path as associated data

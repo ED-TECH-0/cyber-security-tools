@@ -5,6 +5,7 @@ names that contain line breaks.
 
     python audit.py audit.jsonl                          print the summary of a log
     python audit.py audit.jsonl --out audit-summary.txt  print it, and save it to a file too
+    python audit.py audit.jsonl --json                   print the same summary as JSON
 
 Done for you: NullLog, utc_text(), read_events() and the printing. Yours: TODO 5 (write) and TODO 6
 (summarise). Run "python check.py" after each one.
@@ -19,7 +20,17 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 
+sys.dont_write_bytecode = True          # leave no __pycache__ behind when run directly
+
+from ui import VERSION, add_output_options, make, styled
+
 MAX_TEXT = 100      # longer text is cut, so one huge user name cannot flood the log
+
+EPILOG = """examples:
+  python audit.py audit-replay.jsonl
+  python audit.py audit-brute-force.jsonl --out audit-summary.txt
+  python audit.py audit-replay.jsonl --json
+"""
 
 
 def utc_text(when: datetime) -> str:
@@ -123,48 +134,104 @@ def plural(n: int, word: str) -> str:
     return f'{n:,} {word}' + ('es' if word.endswith(('s', 'sh', 'ch', 'x')) else 's')
 
 
-def report(summary: Summary, name: str) -> str:
-    """The summary as text, for the terminal and for a file."""
+def report(summary: Summary, name: str, colour: bool = False) -> str:
+    """The summary as text, for the terminal and for a file. colour=True adds ANSI warning colour to
+    failures, lockouts and blocks; the text is otherwise identical and the counters stay aligned."""
+    def paint(text: str, style: str) -> str:
+        return styled(text, style, colour)
+
     refused = ', '.join(f'{reason} {n:,}' for reason, n in summary.refused.most_common())
+    failure_cell = paint(f'{summary.failures:>6,}', 'red' if summary.failures else 'green')
+    lockout_cell = paint(f'{sum(summary.lockouts.values()):>6,}', 'red' if summary.lockouts else 'green')
+    block_cell = paint(f'{sum(summary.blocks.values()):>6,}', 'red' if summary.blocks else 'green')
+    refused_cell = paint(f'{sum(summary.refused.values()):>6,}', 'yellow')
     lines = [f'Audit summary of {name}',
              f'  {plural(summary.events, "event")}, from {summary.first} to {summary.last}', '',
-             f'  Wrong passwords   {summary.failures:>6,}',
-             f'  Lockouts          {sum(summary.lockouts.values()):>6,}   on {plural(len(summary.lockouts), "account")}',
-             f'  Address blocks    {sum(summary.blocks.values()):>6,}',
-             f'  Tries refused     {sum(summary.refused.values()):>6,}   {refused}', '']
+             f'  Wrong passwords   {failure_cell}',
+             f'  Lockouts          {lockout_cell}   on {plural(len(summary.lockouts), "account")}',
+             f'  Address blocks    {block_cell}',
+             f'  Tries refused     {refused_cell}   {refused}', '']
     if summary.lockouts:
-        lines.append('Accounts locked out')
+        lines.append(paint('Accounts locked out', 'yellow'))
         for user, n in sorted(summary.lockouts.items(), key=lambda item: (-item[1], item[0])):
             sources = len(summary.addresses_per_account.get(user, ()))
-            lines.append(f'  {user:<18}{plural(n, "lockout"):<14}wrong passwords from {plural(sources, "address")}')
+            user_cell = paint(f'{user:<18}', 'yellow')
+            count_cell = paint(f'{plural(n, "lockout"):<14}', 'red')
+            lines.append(f'  {user_cell}{count_cell}wrong passwords from {plural(sources, "address")}')
         lines.append('')
     if summary.blocks:
-        lines.append('Addresses blocked')
+        lines.append(paint('Addresses blocked', 'red'))
         for ip, n in sorted(summary.blocks.items(), key=lambda item: (-item[1], item[0])):
             accounts = len(summary.accounts_per_address.get(ip, ()))
-            lines.append(f'  {ip:<18}{plural(n, "block"):<14}wrong passwords on {plural(accounts, "account")}')
+            ip_cell = paint(f'{ip:<18}', 'red')
+            count_cell = paint(f'{plural(n, "block"):<14}', 'red')
+            lines.append(f'  {ip_cell}{count_cell}wrong passwords on {plural(accounts, "account")}')
         lines.append('')
     return '\n'.join(lines).rstrip('\n') + '\n'
 
 
+def summary_dict(summary: Summary) -> dict:
+    """The Summary as plain JSON-ready data: Counters become objects, sets become sorted lists."""
+    return {
+        'events': summary.events,
+        'first': summary.first,
+        'last': summary.last,
+        'failures': summary.failures,
+        'lockouts': dict(sorted(summary.lockouts.items())),
+        'blocks': dict(sorted(summary.blocks.items())),
+        'refused': dict(sorted(summary.refused.items())),
+        'addresses_per_account': {user: sorted(ips)
+                                  for user, ips in sorted(summary.addresses_per_account.items())},
+        'accounts_per_address': {ip: sorted(users)
+                                 for ip, users in sorted(summary.accounts_per_address.items())},
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description='Summarise a Login Guard audit log.')
+    parser = argparse.ArgumentParser(description='Summarise a Login Guard audit log.',
+                                     epilog=EPILOG, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('log', help='the audit log, such as audit.jsonl')
     parser.add_argument('--out', help='also save the summary to this file')
+    parser.add_argument('--json', action='store_true', help='print the summary as one JSON object')
+    add_output_options(parser, VERSION)
     args = parser.parse_args(argv)
+    console = make(args.no_color, args.quiet)
     try:
         events = read_events(args.log)
     except FileNotFoundError:
-        print(f'There is no audit log at {args.log}: run login.py or attack.py first.')
+        console.error(f'There is no audit log at {args.log}.',
+                      hint='run login.py or attack.py first, or check the path.')
         return 1
     except json.JSONDecodeError:
-        print(f'{args.log} has a line that is not JSON: is it an audit log?')
+        console.error(f'{args.log} has a line that is not JSON: is it an audit log?',
+                      hint='open the file and look for a line that was edited by hand.')
         return 1
-    text = report(summarise(events), Path(args.log).name)
+    except OSError as err:
+        console.error(f'Cannot read {args.log}: {err.strerror or err}.',
+                      hint='check that the file is readable.')
+        return 1
+    summary = summarise(events)
+    if args.json:
+        payload = json.dumps(summary_dict(summary), indent=2)
+        print(payload)
+        if args.out:
+            try:
+                Path(args.out).write_text(payload + '\n', encoding='utf-8')
+            except OSError as err:
+                console.error(f'Cannot save to {args.out}: {err.strerror or err}.',
+                              hint='choose another path with --out.')
+                return 1
+        return 0
+    text = report(summary, Path(args.log).name, colour=console.colours)
     print(text, end='')
     if args.out:
-        Path(args.out).write_text(text, encoding='utf-8')
-        print(f'Saved to {args.out}')
+        try:
+            Path(args.out).write_text(report(summary, Path(args.log).name), encoding='utf-8')
+        except OSError as err:
+            console.error(f'Cannot save to {args.out}: {err.strerror or err}.',
+                          hint='choose another path with --out.')
+            return 1
+        console.info(f'Saved to {args.out}')
     return 0
 
 

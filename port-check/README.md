@@ -4,6 +4,16 @@ A command-line tool that checks which TCP ports on a computer answer, tells open
 
 **Built for:** Workora Cyber Security, Task 2 (Port Status Checker)
 
+## New in this version
+
+- `--json` prints one machine-readable JSON object (settings, summary and one result per port) and nothing else on stdout, so it can be piped or saved.
+- `--common` scans the 20 most useful ports (21, 22, 23, 25, 53, 80, 110, 123, 135, 139, 143, 443, 445, 587, 993, 995, 1433, 3306, 3389, 8080) when `--ports` is not given.
+- `--open-only` hides closed ports in the terminal table. Logs and `--json` still contain every port.
+- `--demo` starts `practice_server.py`, scans `127.0.0.1` ports 6100-6110 with banners, prints a compact result and stops the server again.
+- `--quiet` removes headings, progress and other decoration while keeping the table, totals and errors.
+- `--no-color` turns colour off. Colour also switches off by itself when output is piped or `NO_COLOR` is set.
+- Run `python portcheck.py` with no arguments in a terminal and it asks for the host (default `127.0.0.1`) and ports (default `--common`). It never prompts when arguments are supplied or when input is not a terminal.
+
 ## What it does
 
 - Reads ports and ranges such as 22,80,8000-8010, and names any mistake in them
@@ -16,9 +26,11 @@ A command-line tool that checks which TCP ports on a computer answer, tells open
 ## Run it
 
 1. Install Python 3.10 or newer.
-2. Start the practice services: `python practice_server.py`, and leave that terminal open.
-3. In a second terminal, scan them: `python portcheck.py 127.0.0.1 --ports 6100-6110 --banner --log scan-log.txt`.
-4. Run the checks: `python check.py`.
+2. Try the whole thing in one command: `python portcheck.py --demo`.
+3. To scan by hand, start the practice services: `python practice_server.py`, and leave that terminal open.
+4. In a second terminal, scan them: `python portcheck.py 127.0.0.1 --ports 6100-6110 --banner --log scan-log.txt`.
+5. For machine-readable output: `python portcheck.py 127.0.0.1 --common --json > scan.json`.
+6. Run the checks: `python check.py`.
 
 ## How I checked it
 

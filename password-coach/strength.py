@@ -291,9 +291,9 @@ def classify(bits: float, breached: bool = False) -> str:
 
 
 # ------------------------------------------------------------------------------ TODO 6: advice
-def advice(report: Report) -> list[str]:
+def advice(report: Report, policy: dict = POLICY) -> list[str]:
     """At most four pieces of advice, the most important first:
-      1. on the breach list;  2. shorter than POLICY['min_length'];
+      1. on the breach list;  2. shorter than policy['min_length'];
       3. only for a Weak or Moderate password, one line for each kind of pattern in its parts (common
          words only when they make up half the password or more, and a line for look-alike swaps);
       4. nothing so far: praise for Strong or Exceptional, otherwise a nudge to make it longer.
@@ -302,10 +302,10 @@ def advice(report: Report) -> list[str]:
     if report.breached:
         tips.append('This password is on a breach list, so attackers try it first. Choose one you have '
                     'never used anywhere.')
-    if report.length < POLICY['min_length']:
-        missing = POLICY['min_length'] - report.length
+    if report.length < policy['min_length']:
+        missing = policy['min_length'] - report.length
         tips.append(f'Make it longer: add {missing} more character{"s" if missing != 1 else ""} '
-                    f'to reach {POLICY["min_length"]}.')
+                    f'to reach {policy["min_length"]}.')
     if report.strength in ('Weak', 'Moderate'):
         kinds = {part.kind for part in report.parts}
         word_length = sum(part.end - part.start for part in report.parts if part.kind == 'word')
@@ -347,12 +347,12 @@ def time_to_guess(bits: float, rate: float) -> str:
     return 'instantly'
 
 
-def analyse(password: str, username: str = '') -> Report:
+def analyse(password: str, username: str = '', policy: dict = POLICY) -> Report:
     breached = password in BREACHED
     bits, parts = cheapest_cover(password, all_matches(password))
     naive = charset_bits(password)
     bits = min(bits, naive)
     report = Report(len(password), naive, bits, classify(bits, breached), breached,
-                    check_policy(password, username), parts)
-    report.advice = advice(report)
+                    check_policy(password, username, policy), parts)
+    report.advice = advice(report, policy)
     return report

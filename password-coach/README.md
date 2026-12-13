@@ -13,6 +13,16 @@ A command-line tool that rates a password the way an attacker would try to guess
 - Rates it Weak, Moderate, Strong or Exceptional, with advice that never repeats the password
 - Rates a whole practice file at once and saves the results without passwords
 
+## New in this version
+
+- `--json` gives machine-readable output for one password or a whole `--file`. It never contains a password or any piece of one.
+- `--min-length N` overrides the policy minimum length (the default is 12).
+- `--demo` rates `data/practice-passwords.csv` and prints a compact coloured summary. Its CSV report goes to a temporary folder, not this repo.
+- `--quiet` (`-q`) hides decoration but keeps results and errors. `--json` wins when both are given.
+- `--no-color` turns colour off. Colour also turns off by itself when output is not a terminal or `NO_COLOR` is set.
+- The interactive menu appears when you run `python coach.py` with no arguments: it asks for an optional user name, hides the password as you type, shows the panel, then lets you check another password or quit.
+- `--version` prints the tool name and version, and `--help` ends with three runnable examples.
+
 ## Run it
 
 1. Install Python 3.10 or newer.

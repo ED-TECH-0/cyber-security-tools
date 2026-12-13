@@ -21,6 +21,29 @@ A command-line tool that reads emails saved as .eml files, lists the signs that 
 4. Write the report: `python mailcheck.py data/inbox --report report.html --notes notes.txt`, then open report.html in a browser and print it to PDF.
 5. Run the checks: `python check.py`.
 
+## New in this version (2.0.0)
+
+- **`--json`** prints one JSON object and nothing else on stdout, ready for a script:
+  `python3 mailcheck.py data/inbox --json > emails.json`. It has `tool`, `path`, `count`, a `summary`
+  (`genuine`, `low`, `medium`, `high`, `very_high`, `phishing`) and an `emails` list. Each email has
+  `file`, `score`, `level`, `subject`, `from`, `problems` (the sign names) and `reasons` (the plain-English
+  explanations). `genuine` is the count of Low emails; `phishing` is Medium or higher.
+- **`--summary`** prints only the folder totals, not each email. It still works with `--report`.
+- **`--min-score N`** hides emails scoring below N (0 to 100) in the table and in the JSON `emails` list.
+  The audit report still includes every email, and `summary` still describes the whole folder.
+- **`--fail-level {low,medium,high,very-high}`** exits with code 2 when any email is at or above that level,
+  and 0 otherwise, so a scheduled job can tell when a mailbox needs attention. Without this flag the exit
+  codes are unchanged.
+- **`--demo`** rates the bundled `data/inbox` and prints a compact coloured summary. It does not write a
+  report file.
+- **`--quiet`** suppresses headings, tables and OK/INFO lines, but keeps the result line, warnings, errors
+  and any saved report path.
+- **`--no-color`** turns colour off. Colour also turns off automatically when output is redirected, when
+  `NO_COLOR` is set, or on a dumb terminal.
+- **Interactive prompt:** run `python3 mailcheck.py` with no path in a terminal and it asks for a folder or
+  file, offering `data/inbox` as the default. It never prompts when a path is supplied, when stdin is not a
+  terminal, or when `check.py` runs the tool.
+
 ## How I checked it
 
 - `python check.py` runs the checks that came with the task.

@@ -160,9 +160,10 @@ class Report:
     extra: list = field(default_factory=list)        # objects that are in no manifest entry
 
 
-def lock_folder(source, vault, passphrase: str, n: int = SCRYPT_N) -> Report:
+def lock_folder(source, vault, passphrase: str, n: int = SCRYPT_N, progress=None) -> Report:
     """Lock every file in source into a new vault folder. The key file is written first and the manifest
-    last: a vault without a manifest was not finished."""
+    last: a vault without a manifest was not finished. progress(done, total), when given, is called after
+    each file so the command line can draw a light progress line; the vault is the same without it."""
     source, vault = Path(source), Path(vault)
     files, skipped = scan(source)
     if vault.exists() and any(vault.iterdir()):
@@ -175,7 +176,8 @@ def lock_folder(source, vault, passphrase: str, n: int = SCRYPT_N) -> Report:
     (vault / 'objects').mkdir(parents=True, exist_ok=True)
     write_key_file(vault / 'vault-key.json', info)
     report, entries = Report(skipped=skipped), []
-    for rel in files:
+    total = len(files)
+    for index, rel in enumerate(files, 1):
         path = source.joinpath(*rel.split('/'))
         data = read_limited(path)
         name = secrets.token_hex(16) + '.bin'
@@ -184,6 +186,8 @@ def lock_folder(source, vault, passphrase: str, n: int = SCRYPT_N) -> Report:
                         'mtime_ns': path.stat().st_mtime_ns})
         report.done.append(rel)
         report.size += len(data)
+        if progress is not None:
+            progress(index, total)
     write_manifest(vault, data_key, info['vault_id'], entries)
     report.files = len(entries)
     add_log(vault, 'lock', f'{report.files} files, {human_size(report.size)}; {len(skipped)} skipped')
@@ -219,30 +223,33 @@ def verify_vault(vault, passphrase: str) -> Report:
     return report
 
 
-def restore_vault(vault, folder, passphrase: str, overwrite: bool = False) -> Report:
+def restore_vault(vault, folder, passphrase: str, overwrite: bool = False, progress=None) -> Report:
     """Restore every file that checks out into folder, with its time. A file that fails a check is not
-    written at all: never half a file, never a changed one."""
+    written at all: never half a file, never a changed one. progress(done, total), when given, is called
+    after each entry so the command line can draw a light progress line."""
     vault, folder = Path(vault), Path(folder)
     if folder.exists() and any(folder.iterdir()) and not overwrite:
         raise FileExistsError(f'{folder.as_posix()} already exists and is not empty')
     data_key, info, entries = open_vault(vault, passphrase)
     folder.mkdir(parents=True, exist_ok=True)
     report = Report(files=len(entries))
-    for entry in entries:
+    for index, entry in enumerate(entries, 1):
+        data = None
         try:
             target = safe_target(folder, entry['path'])
             data = _open_entry(vault, data_key, entry)
         except UnsafePath as err:
             report.unsafe.append(str(err))
-            continue
         except Damaged as err:
             report.damaged.append(str(err))
-            continue
-        target.parent.mkdir(parents=True, exist_ok=True)
-        write_atomic(target, data, overwrite)
-        os.utime(target, ns=(entry['mtime_ns'], entry['mtime_ns']))
-        report.done.append(entry['path'])
-        report.size += len(data)
+        if data is not None:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            write_atomic(target, data, overwrite)
+            os.utime(target, ns=(entry['mtime_ns'], entry['mtime_ns']))
+            report.done.append(entry['path'])
+            report.size += len(data)
+        if progress is not None:
+            progress(index, report.files)
     add_log(vault, 'restore', f'{len(report.done)} of {report.files} files, {human_size(report.size)}; '
                               f'{len(report.damaged)} damaged; {len(report.unsafe)} unsafe paths')
     return report

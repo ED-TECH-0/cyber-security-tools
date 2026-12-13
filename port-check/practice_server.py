@@ -53,6 +53,7 @@ class _Handler(socketserver.BaseRequestHandler):
 
 class _Service(socketserver.ThreadingTCPServer):
     daemon_threads = True
+    allow_reuse_address = True        # a scan leaves TIME_WAIT sockets behind; allow a quick restart
 
     def __init__(self, port: int, name: str, greeting: bytes | None, answer: bytes | None):
         self.name, self.greeting, self.answer = name, greeting, answer

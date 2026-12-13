@@ -16,9 +16,12 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 
+sys.dont_write_bytecode = True          # leave no __pycache__ behind when run directly
+
 from audit import AuditLog
 from guard import Decision, FakeClock, LoginGuard, Policy
 from login import login
+from ui import VERSION, add_output_options, make
 from users import UserStore
 
 HERE = Path(__file__).resolve().parent
@@ -28,6 +31,12 @@ SPRAYER = '203.0.113.23'
 SPRAY = ['Spring2026!', 'Welcome@123']
 START = datetime(2026, 11, 18, 3, 30, tzinfo=timezone.utc)
 LOGS = {'brute': 'audit-brute-force.jsonl', 'spray': 'audit-spray.jsonl'}
+
+EPILOG = """examples:
+  python attack.py
+  python attack.py --spray
+  python attack.py --spray --quiet
+"""
 
 
 class NoGuard:
@@ -122,15 +131,18 @@ def run(mode: str, log_path: str | None = None) -> dict[str, tuple[Outcome, tupl
     return results
 
 
-def show(mode: str, results: dict, guesses: int) -> None:
+def show(mode: str, results: dict, guesses: int, console=None) -> None:
+    console = console or make()
     if mode == 'brute':
-        print(f'Brute force on {TARGET} from {ATTACKER}: one try every 2 seconds for up to an hour,')
-        print(f'working through {guesses:,} guesses\n')
-        print(f'{"":20}{"Tries":>7}{"Checked":>9}{"Refused":>9}{"Lockouts":>10}  Password found')
+        console.info(f'Brute force on {TARGET} from {ATTACKER}: one try every 2 seconds for up to an hour,')
+        console.info(f'working through {guesses:,} guesses')
+        console.blank()
+        console.result(f'{"":20}{"Tries":>7}{"Checked":>9}{"Refused":>9}{"Lockouts":>10}  Password found')
     else:
-        print(f'Password spraying from {SPRAYER}: {len(SPRAY)} common passwords on every account,')
-        print('one try a second\n')
-        print(f'{"":20}{"Tries":>7}{"Checked":>9}{"Refused":>9}{"Blocks":>10}  Accounts broken into')
+        console.info(f'Password spraying from {SPRAYER}: {len(SPRAY)} common passwords on every account,')
+        console.info('one try a second')
+        console.blank()
+        console.result(f'{"":20}{"Tries":>7}{"Checked":>9}{"Refused":>9}{"Blocks":>10}  Accounts broken into')
     for name in ('without', 'with'):
         out, (lockouts, blocks) = results[name]
         if mode == 'brute':
@@ -139,22 +151,27 @@ def show(mode: str, results: dict, guesses: int) -> None:
         else:
             found = ', '.join(out.broken) or 'none'
             extra = blocks
-        print(f'{name.capitalize() + " the guard":20}{out.tries:>7,}{out.checked:>9,}{out.refused:>9,}{extra:>10,}  {found}')
+        label = f'{name.capitalize() + " the guard":20}'
+        label = console.paint(label, 'red' if name == 'without' else 'green')
+        console.result(f'{label}{out.tries:>7,}{out.checked:>9,}{out.refused:>9,}{extra:>10,}  {found}')
     base, guarded = results['without'][0], results['with'][0]
     if mode == 'brute' and base.guess and not guarded.broken and guarded.checked:
         hours = base.guess / guarded.checked
-        print(f'\nWith the guard, reaching guess {base.guess} would take about {hours:.0f} hours.')
-    print(f'Audit log of the run with the guard: {LOGS[mode]}')
+        console.info(f'With the guard, reaching guess {base.guess} would take about {hours:.0f} hours.')
+    console.info(f'Audit log of the run with the guard: {LOGS[mode]}')
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description='Simulate an attack on the practice accounts.')
+    parser = argparse.ArgumentParser(description='Simulate an attack on the practice accounts.',
+                                     epilog=EPILOG, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--spray', action='store_true', help='password spraying instead of brute force')
+    add_output_options(parser, VERSION)
     args = parser.parse_args(argv)
+    console = make(args.no_color, args.quiet)
     mode = 'spray' if args.spray else 'brute'
     results = run(mode)
     guesses = sum(1 for g in (HERE / 'data' / 'guesses.txt').read_text(encoding='utf-8').split('\n') if g)
-    show(mode, results, guesses)
+    show(mode, results, guesses, console)
     return 0
 
 

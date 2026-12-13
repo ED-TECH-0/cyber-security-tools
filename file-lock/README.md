@@ -21,6 +21,18 @@ A command-line tool that locks a file with a password, using AES-256-GCM and a k
 4. Lock the practice payroll: `python protect.py lock data/payroll.csv -p data/passphrase.txt`.
 5. Unlock it into a copy: `python protect.py unlock data/payroll.csv.enc -o unlocked.csv -p data/passphrase.txt`.
 6. Run the checks: `python check.py`.
+7. In a terminal, run `python protect.py` with no arguments to use the menu.
+
+## New in this version
+
+- **Interactive menu.** Run `python protect.py` in a terminal with no arguments and choose 1) lock, 2) unlock, 3) info, 4) demo, 5) quit. Quit is the default, file names are filled in for you, and the password is still asked for without showing it (or read with `-p FILE`). Piped input skips the menu, so scripts and `check.py` behave exactly as before.
+- **`--json`.** `lock`, `unlock`, `info` and `demo` can print one JSON object instead of text. Lock and unlock summaries have `tool`, `action`, `input`, `output`, `bytes_in`, `bytes_out`, `sha256_in`, `sha256_out` and `success`; `info --json` has the header fields only (magic, version, method, rounds, salt and nonce lengths, file size) and never a password. `--json` wins over every other decoration, including `--quiet` and colour.
+- **`--demo`.** `python protect.py --demo` (or `python protect.py demo`) writes a small sample file into a temporary folder, locks it, unlocks it, compares the two SHA-256 values and reports success. The folder is removed afterwards, so nothing is left in the repository.
+- **`--quiet`.** `-q` / `--quiet` keeps the one-line result and any error, and drops the detail lines, notes and hints. It never changes an exit code.
+- **`--no-color`.** Colour turns itself off automatically when the output is not a terminal, when `NO_COLOR` is set, or when `TERM=dumb`; `--no-color` forces it off on a terminal too. The one-line refusals keep their exact wording, so `Cannot unlock:` stays easy to find in a log.
+
+The menu, colours, status prefixes (`OK`, `WARN`, `ERROR`, `INFO`), hints and JSON printing live in `ui.py`, which uses only the standard library.
+
 
 ## How I checked it
 

@@ -1,0 +1,4 @@
+# Install once for the two cryptography tools (File Lock and Folder Vault):
+#   pip install -r requirements.txt
+# The other five tools use only the Python standard library.
+cryptography>=41
